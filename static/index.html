@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyGuard AI — Mission Control</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot" id="healthDot"></div>
+      <div>
+        <h1>SkyGuard AI</h1>
+        <p class="subtitle">Real-Time Weather Telemetry &amp; Explainable Anomaly Detection</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="station-picker">
+        <label for="stationSelect">Station</label>
+        <select id="stationSelect">
+          <option value="ST-01">ST-01 (Alpha Ridge)</option>
+          <option value="ST-02">ST-02 (Coastal Bay)</option>
+          <option value="ST-03">ST-03 (Highland Peak)</option>
+        </select>
+      </div>
+      <span class="status-pill" id="healthBadge">Checking API...</span>
+      <button class="btn btn-ghost" id="toggleInspectorBtn" type="button">
+        API JSON Peek
+      </button>
+      <a class="btn btn-outline" href="/docs" target="_blank" rel="noopener">
+        Swagger /docs ↗
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="banner" class="banner hidden" role="alert"></section>
+
+    <section class="kpi-grid">
+      <div class="card kpi-card">
+        <span class="kpi-label">Temperature</span>
+        <strong class="kpi-value" id="kpiTemp">-- °C</strong>
+        <span class="kpi-meta" id="kpiTimestamp">No readings yet</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Humidity</span>
+        <strong class="kpi-value" id="kpiHumidity">-- %</strong>
+        <span class="kpi-meta">Physical bounds: 0–100%</span>
+      </div>
+      <div class="card kpi-card">
+        <span class="kpi-label">Pressure</span>
+        <strong class="kpi-value" id="kpiPressure">-- hPa</strong>
+        <span class="kpi-meta">Sea-level ref: 1013.2 hPa</span>
+      </div>
+      <div class="card kpi-card" id="verdictCard">
+        <span class="kpi-label">Station Status</span>
+        <strong class="kpi-value" id="kpiState">STANDBY</strong>
+        <span class="kpi-meta" id="kpiAlertCount">0 alerts recorded</span>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="left-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Live Telemetry Stream</h2>
+              <p class="card-desc">Red markers indicate flagged anomalies (Isolation Forest + Flatline Guardrail)</p>
+            </div>
+            <div class="stream-controls">
+              <button class="btn btn-secondary" id="seedBtn" type="button">Seed 10 Healthy</button>
+              <button class="btn btn-primary" id="autoStreamBtn" type="button">Start Auto Stream</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="telemetryChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card sabotage-card">
+          <div class="card-header">
+            <div>
+              <h2>Sabotage &amp; Fault Injection Console</h2>
+              <p class="card-desc">Send live POST /ingest payloads directly to test ML detection &amp; Pydantic boundaries</p>
+            </div>
+          </div>
+          <div class="sabotage-grid">
+            <button class="btn btn-healthy" id="btnNormal" type="button">
+              <span class="btn-title">Send Healthy</span>
+              <span class="btn-sub">Normal sine curve</span>
+            </button>
+            <button class="btn btn-danger" id="btnSpike" type="button">
+              <span class="btn-title">Inject Spike</span>
+              <span class="btn-sub">+28°C sudden jump</span>
+            </button>
+            <button class="btn btn-warning" id="btnFreeze" type="button">
+              <span class="btn-title">Inject Freeze (×6)</span>
+              <span class="btn-sub">Zero rolling std</span>
+            </button>
+            <button class="btn btn-purple" id="btnDrift" type="button">
+              <span class="btn-title">Inject Drift (×6)</span>
+              <span class="btn-sub">Sustained climb</span>
+            </button>
+            <button class="btn btn-invalid" id="btnInvalid" type="button">
+              <span class="btn-title">Test 422 Invalid</span>
+              <span class="btn-sub">humidity = 180%</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="right-col">
+        <div class="card shap-card">
+          <div class="card-header">
+            <div>
+              <h2>SHAP Root-Cause Diagnosis</h2>
+              <p class="card-desc">Computed lazily only when an anomaly is triggered</p>
+            </div>
+            <div class="shap-badges">
+              <span class="pill" id="shapBadge">IDLE</span>
+              <span class="score-chip" id="shapScoreChip">Score: --</span>
+            </div>
+          </div>
+
+          <div id="shapContent" class="shap-empty">
+            No active anomaly selected. Inject a fault or click an alert below to inspect feature attribution.
+          </div>
+        </div>
+
+        <div class="card alerts-card">
+          <div class="card-header">
+            <div>
+              <h2>Recent Anomaly Alerts</h2>
+              <p class="card-desc">Click any alert to load its SHAP breakdown</p>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refreshBtn" type="button">Refresh</button>
+          </div>
+          <ul id="alertsList" class="alerts-list">
+            <li class="alerts-empty">No alerts yet for this station.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="inspectorPanel" class="card inspector-card hidden">
+      <div class="card-header">
+        <div>
+          <h2>Live API Request / Response Inspector</h2>
+          <p class="card-desc">Inspect real HTTP methods, status codes, latency, and raw JSON payloads</p>
+        </div>
+        <div class="inspector-meta">
+          <span class="http-badge" id="inspectorEndpoint">IDLE</span>
+          <span class="http-badge" id="inspectorStatus">--</span>
+          <span class="latency-tag" id="inspectorLatency">-- ms</span>
+        </div>
+      </div>
+      <div class="inspector-grid">
+        <div>
+          <h3>Request Payload</h3>
+          <pre id="inspectorRequest" class="code-box">No request sent yet</pre>
+        </div>
+        <div>
+          <h3>Response JSON</h3>
+          <pre id="inspectorResponse" class="code-box">Waiting for API response</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
