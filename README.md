@@ -2,8 +2,8 @@
 
 A full-stack Python backend and interactive **Mission Control** web interface that ingests weather-station telemetry (Temperature, Humidity, Atmospheric Pressure), blocks physically impossible payloads, stores readings in raw SQLite, detects broken sensors (spikes, frozen flatlines, and calibration drift), and explains every alert in plain English with **SHAP**.
 
-- **Live Mission Control UI:** `<your-render-url>/`
-- **Interactive Swagger API Docs:** `<your-render-url>/docs`
+- **Live Mission Control UI:** https://skyguard-ai-9di8.onrender.com
+- **Interactive Swagger API Docs:** https://skyguard-ai-9di8.onrender.com/docs
 
 ---
 
