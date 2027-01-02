@@ -5,3 +5,5 @@ joblib
 shap
 fastapi
 uvicorn
+pytest
+httpx
